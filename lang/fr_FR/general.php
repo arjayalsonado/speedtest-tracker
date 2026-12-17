@@ -87,6 +87,8 @@ return [
     'downtime_detected' => 'Downtime detected',
     'failover_detected' => 'Failover detected',
     'matched_profile' => 'Matched profile',
+    'wrong_isp_path' => 'Wrong ISP path',
+    'exited_via' => 'Exited via',
     'chart_range' => 'Chart range',
     'total_failed' => 'Total des tests échoués',
     'total_complted' => 'Total des tests terminés',

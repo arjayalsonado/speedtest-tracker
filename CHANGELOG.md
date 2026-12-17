@@ -2,6 +2,36 @@
 
 This file tracks consolidated repository changes for the MikroTik Lite experimental multi-ISP build and related repo patches.
 
+## 2026-12-17 - MikroTik Lite 0.2.1-b1.5 Egress Identity Validation
+
+Reference: `REF-CODELOAD-20261217-MIKROTIK-LITE-0-2-1-B1-5-EGRESS-IDENTITY`
+
+### Why
+
+- RouterOS database snapshot: from 2026-12-11 14:30 +08:00 no `isp1` run exited through Converge. 129 runs that went out through PLDT were recorded as healthy Converge results. The unique-egress collision check caught only part of them because it cannot tell which profile owns an IP, and it blames whichever profile tests second.
+- During the 2026-12-17 wired outage, both profiles failed over to SmartLTE. Smart's public IP changed between runs, so the collision check missed most of those runs.
+
+### Summary
+
+- Added per-profile expected egress identity:
+  - `SPEEDTEST_LITE_ISP<n>_EXPECTED_ASNS` (comma list, `AS` prefix optional), authoritative when the ASN resolves.
+  - `SPEEDTEST_LITE_ISP<n>_EXPECTED_PROVIDERS` (comma list, case-insensitive match on Ookla's provider name), used when no ASN verdict is available.
+- Added ASN lookup through Team Cymru DNS (`SPEEDTEST_LITE_ASN_LOOKUP`, default `true`), with reuse of an ASN already recorded for the same IP (`SPEEDTEST_LITE_ASN_REUSE_HOURS`, default `24`). A failed lookup never fails a run by itself.
+- Records egress evidence (IP, provider, ASN, AS name, verdict) on every profile result under `data.speedtest_lite.egress`.
+- Runs that exit through the wrong network are marked failed as `asn_mismatch` or `provider_mismatch`; they appear as `Not measured` on charts and as `Wrong ISP path` in Last Results.
+- Kept the unique-egress collision check as the fallback for profiles without an expected identity.
+- `speedtest-lite:validate-isp-profiles` now prints each profile's expected identity and latest observed IP, provider and ASN.
+- Added Pest coverage for steady-state failover, stale-window misattribution, LTE failover with changing IPs, lookup outage, disabled lookup and ASN reuse.
+
+### Upgrade Notes
+
+- Existing installs keep their `/config/.env`; add `SPEEDTEST_LITE_ASN_LOOKUP` and the per-profile `_EXPECTED_ASNS` / `_EXPECTED_PROVIDERS` lines by hand. Profiles without them behave as before.
+- The ASN lookup sends each run's public egress IP to Team Cymru. Set `SPEEDTEST_LITE_ASN_LOOKUP=false` to rely on provider names only.
+
+### Planned Image Tag
+
+- `rvncore/speedtest-tracker:0.2.1-b1.5-<source-sha>-mikrotik-lite-multi-isp-arm64`
+
 ## 2026-06-09 - MikroTik Lite 0.2.0-b1.4 Profile-Split Dashboard Charts
 
 Reference: `REF-CODELOAD-20260609-MIKROTIK-LITE-0-2-0-B1-4-PROFILE-CHART-SPLIT`

@@ -6,6 +6,17 @@ The primary validated target is MikroTik hAP ax3 running RouterOS containers, bu
 
 ## Current Build State
 
+As of 2026-12-17:
+
+```text
+RouterOS runs:      rvncore/speedtest-tracker:0.2.0-b1.4-4077ff8-mikrotik-lite-multi-isp-arm64
+Planned next build: rvncore/speedtest-tracker:0.2.1-b1.5-<source-sha>-mikrotik-lite-multi-isp-arm64
+```
+
+`0.2.1-b1.5` adds per-profile egress identity validation (expected ASN / provider). The chart callback fix is planned for the following build. See `CHANGELOG.md`.
+
+The notes below record the earlier `0.1.1` build line and are kept for history.
+
 Current validated test build:
 
 ```text
@@ -84,6 +95,32 @@ SPEEDTEST_LITE_ISP2_ENABLED=true
 SPEEDTEST_LITE_ISP2_NAME=PLDT
 SPEEDTEST_LITE_ISP2_SOURCE_IP=192.168.99.251
 SPEEDTEST_LITE_ISP2_CRON=15,45 * * * *
+
+# 0.2.1+: expected egress identity (optional per profile)
+SPEEDTEST_LITE_ASN_LOOKUP=true
+SPEEDTEST_LITE_ISP1_EXPECTED_ASNS=<converge-asn>
+SPEEDTEST_LITE_ISP1_EXPECTED_PROVIDERS=Converge
+SPEEDTEST_LITE_ISP2_EXPECTED_ASNS=<pldt-asn>
+SPEEDTEST_LITE_ISP2_EXPECTED_PROVIDERS=PLDT
+```
+
+### Egress Identity Check
+
+The unique-egress collision check only notices when two profiles share an IP, and it cannot tell which profile failed over. Setting an expected identity per profile lets each run be checked on its own:
+
+- `_EXPECTED_ASNS`: comma list of ASNs the line belongs to. Checked first when the ASN lookup succeeds.
+- `_EXPECTED_PROVIDERS`: comma list matched case-insensitively against the provider name Ookla reports (for example `Converge`, `PLDT`). Used when no ASN verdict is available.
+- A run that exits elsewhere is marked failed (`asn_mismatch` or `provider_mismatch`), shown as `Not measured` on charts and `Wrong ISP path` in Last Results.
+- The ASN lookup uses Team Cymru DNS and sends the public egress IP to Team Cymru. `SPEEDTEST_LITE_ASN_LOOKUP=false` disables it.
+- When both are set, the ASN decides whenever it resolves, even if the provider name disagrees. The provider name is only used when the ASN lookup is disabled or unavailable.
+- Provider matching is a case-insensitive substring match, so use a distinctive name (`Converge`, `PLDT`), not a generic word such as `Telecom`.
+- ASN values must be plain numbers with an optional `AS` prefix. Anything else (for example `17639foo`) is ignored; check `expected_asns=` in the validation output after editing.
+- A resolved ASN is reused for the same IP for `SPEEDTEST_LITE_ASN_REUSE_HOURS` (default 24) and then looked up again. If DNS is unreachable, the lookup adds the container resolver timeout to the end of a run and the result falls back to the provider name or the collision check.
+
+To find the right values, run this while every line is healthy and copy the ASN and provider shown under `latest:`:
+
+```sh
+php artisan speedtest-lite:validate-isp-profiles
 ```
 
 On RouterOS, long VETH names may appear truncated inside the container. For example, `veth-app-speedtest` appeared as `veth-app-speedt`. Set `SPEEDTEST_LITE_BIND_INTERFACE` to the name shown by:

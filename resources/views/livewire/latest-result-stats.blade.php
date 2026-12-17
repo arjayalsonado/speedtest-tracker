@@ -59,7 +59,19 @@
                                         {{ $externalIp ?: __('general.not_measured') }}
                                     </span>
                                 </span>
-                                @if ($uniqueEgressFailure)
+                                @if ($uniqueEgressFailure && \App\Support\SpeedtestLite\EgressIdentityValidator::isIdentityFailure($result))
+                                    @php
+                                        $observedVia = Arr::get($uniqueEgress, 'observed_as_name')
+                                            ?: Arr::get($uniqueEgress, 'observed_provider')
+                                            ?: (Arr::get($uniqueEgress, 'observed_asn') ? 'AS'.Arr::get($uniqueEgress, 'observed_asn') : null);
+                                    @endphp
+                                    <span class="text-xs text-danger-600 dark:text-danger-400">
+                                        {{ __('general.wrong_isp_path') }}
+                                        @filled($observedVia)
+                                            {{ __('general.exited_via') }}: {{ $observedVia }}
+                                        @endfilled
+                                    </span>
+                                @elseif ($uniqueEgressFailure)
                                     <span class="text-xs text-danger-600 dark:text-danger-400">
                                         {{ __('general.failover_detected') }}
                                         @filled(Arr::get($uniqueEgress, 'matched_profile_name'))
